@@ -1,0 +1,1456 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DRAX — Estúdio de IA & Arquiteto Web</title>
+<style>
+  :root {
+    --bg-main: #0d0e11;
+    --bg-sidebar: #13151a;
+    --bg-card: #16181f;
+    --bg-hover: #21242e;
+    --bg-input: #16181f;
+    --text-primary: #f1f3f5;
+    --text-secondary: #8e96a4;
+    --accent: #00d2ff;
+    --accent-grad: linear-gradient(135deg, #00d2ff, #3a7bd5, #9d50bb);
+    --border: #252834;
+    --user-bubble: #1d202b;
+  }
+
+  body.light-mode {
+    --bg-main: #f8fafc;
+    --bg-sidebar: #f1f5f9;
+    --bg-card: #ffffff;
+    --bg-hover: #e2e8f0;
+    --bg-input: #ffffff;
+    --text-primary: #0f172a;
+    --text-secondary: #475569;
+    --accent: #0284c7;
+    --border: #cbd5e1;
+    --user-bubble: #e0f2fe;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  body { background-color: var(--bg-main); color: var(--text-primary); display: flex; height: 100vh; overflow: hidden; transition: background 0.2s, color 0.2s; }
+
+  #drop-overlay {
+    position: fixed; inset: 0; background: rgba(13, 14, 17, 0.88);
+    border: 3px dashed #00d2ff; border-radius: 16px; margin: 12px;
+    display: none; align-items: center; justify-content: center; flex-direction: column; gap: 12px;
+    z-index: 100; pointer-events: none; color: #00d2ff; font-size: 20px; font-weight: 600;
+  }
+  #drop-overlay.active { display: flex; }
+
+  #sidebar {
+    width: 270px; background: var(--bg-sidebar); border-right: 1px solid var(--border);
+    display: flex; flex-direction: column; transition: width 0.25s ease; z-index: 20; flex-shrink: 0;
+  }
+  #sidebar.collapsed { width: 0; overflow: hidden; border: none; }
+  .sidebar-header { padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+  .btn-new-chat {
+    display: flex; align-items: center; gap: 10px; background: var(--bg-main); color: var(--text-primary);
+    border: 1px solid var(--border); padding: 12px 16px; border-radius: 24px; cursor: pointer;
+    font-weight: 500; font-size: 14px; transition: 0.2s;
+  }
+  .btn-new-chat:hover { border-color: var(--accent); background: var(--bg-hover); }
+  .search-box {
+    background: var(--bg-main); border: 1px solid var(--border); border-radius: 12px;
+    padding: 8px 12px; color: var(--text-primary); font-size: 13px; width: 100%; outline: none;
+  }
+  .search-box:focus { border-color: var(--accent); }
+  .chat-list { flex: 1; overflow-y: auto; padding: 8px 12px; display: flex; flex-direction: column; gap: 4px; }
+  .chat-item {
+    display: flex; align-items: center; justify-content: space-between; padding: 10px 12px;
+    border-radius: 12px; cursor: pointer; font-size: 13px; color: var(--text-primary); transition: 0.15s;
+  }
+  .chat-item:hover, .chat-item.active { background: var(--bg-hover); }
+  .chat-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1; }
+  .chat-actions { display: flex; gap: 6px; opacity: 0; transition: 0.15s; }
+  .chat-item:hover .chat-actions { opacity: 1; }
+  .chat-actions button { background: none; border: none; color: var(--text-secondary); cursor: pointer; font-size: 12px; }
+  .chat-actions button:hover { color: var(--text-primary); }
+
+  .sidebar-footer { padding: 12px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 6px; }
+  .footer-btn {
+    display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px;
+    background: none; border: none; color: var(--text-primary); cursor: pointer; font-size: 13px; text-align: left;
+  }
+  .footer-btn:hover { background: var(--bg-hover); }
+
+  #main-wrapper { flex: 1; display: flex; flex-direction: column; height: 100vh; position: relative; min-width: 0; }
+  header {
+    height: 60px; padding: 0 16px; display: flex; align-items: center; justify-content: space-between;
+    border-bottom: 1px solid var(--border); gap: 8px;
+  }
+  .header-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .brand-logo {
+    font-weight: 800; font-size: 18px; letter-spacing: 1.5px;
+    background: var(--accent-grad); -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  }
+  .icon-btn {
+    background: none; border: none; color: var(--text-secondary); cursor: pointer; padding: 7px;
+    border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 16px; transition: 0.2s;
+  }
+  .icon-btn:hover { background: var(--bg-hover); color: var(--text-primary); }
+  .model-select {
+    background: var(--bg-card); color: var(--text-primary); border: 1px solid var(--border);
+    padding: 6px 10px; border-radius: 12px; font-size: 12px; font-weight: 500; outline: none; cursor: pointer;
+    max-width: 210px;
+  }
+  .header-right { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .badge-pill {
+    font-size: 12px; padding: 5px 11px; border-radius: 16px; border: 1px solid var(--border);
+    cursor: pointer; color: var(--text-secondary); background: transparent; transition: 0.2s; display: flex; align-items: center; gap: 5px;
+    white-space: nowrap;
+  }
+  .badge-pill:hover { border-color: var(--accent); color: var(--text-primary); }
+  .badge-pill.active { background: rgba(0, 210, 255, 0.15); color: #00d2ff; border-color: #00d2ff; }
+  .badge-pill.architect-active {
+    background: linear-gradient(135deg, rgba(0, 210, 255, 0.2), rgba(157, 80, 187, 0.25));
+    color: #fff; border-color: #9d50bb; box-shadow: 0 0 12px rgba(157, 80, 187, 0.3); font-weight: 600;
+  }
+  .badge-pill.live-active { background: rgba(157, 80, 187, 0.22); color: #e0aaff; border-color: #9d50bb; animation: pulse 1.6s infinite; }
+
+  #chat-container {
+    flex: 1; overflow-y: auto; padding: 20px; display: flex; flex-direction: column; align-items: center;
+  }
+  .welcome-screen {
+    max-width: 780px; width: 100%; margin: auto; display: flex; flex-direction: column; gap: 22px; padding: 16px;
+  }
+  .welcome-title {
+    font-size: 38px; font-weight: 700; background: var(--accent-grad);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  }
+  .welcome-sub { color: var(--text-secondary); font-size: 16px; margin-top: -14px; }
+  .cards-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 12px; }
+  .prompt-card {
+    background: var(--bg-card); border: 1px solid var(--border); padding: 16px; border-radius: 16px;
+    cursor: pointer; transition: 0.2s; display: flex; flex-direction: column; justify-content: space-between; height: 125px;
+  }
+  .prompt-card:hover { background: var(--bg-hover); border-color: var(--accent); transform: translateY(-2px); }
+  .prompt-card p { font-size: 13px; line-height: 1.4; }
+  .prompt-card span { align-self: flex-end; font-size: 18px; }
+
+  .messages-list { max-width: 820px; width: 100%; display: flex; flex-direction: column; gap: 24px; padding-bottom: 30px; }
+  .message { display: flex; gap: 14px; width: 100%; line-height: 1.65; font-size: 15px; }
+  .message.user { justify-content: flex-end; }
+  .message.user .msg-content {
+    background: var(--user-bubble); padding: 12px 18px; border-radius: 20px 20px 4px 20px; max-width: 82%;
+    border: 1px solid var(--border);
+  }
+  .user-images-grid { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+  .user-msg-thumb { max-width: 180px; max-height: 180px; border-radius: 10px; object-fit: cover; border: 1px solid var(--border); }
+
+  .avatar {
+    width: 34px; height: 34px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+    font-size: 14px; font-weight: 800; flex-shrink: 0; background: var(--accent-grad); color: #fff;
+    box-shadow: 0 0 12px rgba(0, 210, 255, 0.3);
+  }
+  .msg-body { flex: 1; min-width: 0; }
+  .msg-content p { margin-bottom: 12px; }
+  .msg-content p:last-child { margin-bottom: 0; }
+  .msg-content ul, .msg-content ol { margin: 8px 0 12px 24px; }
+  .msg-content li { margin-bottom: 4px; }
+  .msg-content h1, .msg-content h2, .msg-content h3 { margin: 16px 0 8px; color: var(--text-primary); }
+  .msg-content a { color: var(--accent); text-decoration: underline; }
+  .msg-content blockquote {
+    border-left: 3px solid var(--accent); padding: 6px 14px; margin: 12px 0;
+    background: rgba(0, 210, 255, 0.06); border-radius: 0 8px 8px 0; color: var(--text-secondary);
+  }
+  .msg-content table {
+    width: 100%; border-collapse: collapse; margin: 14px 0; font-size: 13px; overflow: hidden; border-radius: 8px;
+  }
+  .msg-content th, .msg-content td {
+    border: 1px solid var(--border); padding: 8px 12px; text-align: left;
+  }
+  .msg-content th { background: var(--bg-card); font-weight: 600; color: var(--accent); }
+
+  .msg-content pre {
+    background: #14161d; border-radius: 12px; overflow: hidden; margin: 14px 0; border: 1px solid var(--border);
+  }
+  .code-header {
+    display: flex; justify-content: space-between; align-items: center; padding: 7px 14px;
+    background: #1c1f29; font-size: 12px; color: #9aa0a6; border-bottom: 1px solid var(--border);
+  }
+  .code-actions { display: flex; gap: 8px; }
+  .code-btn {
+    border: none; color: #e3e3e3; cursor: pointer; font-size: 11px; padding: 4px 10px;
+    border-radius: 6px; background: #2a2e3d; transition: 0.15s;
+  }
+  .code-btn:hover { background: #3a7bd5; color: #fff; }
+  .msg-content code { font-family: "Fira Code", Consolas, Monaco, monospace; font-size: 13px; background: rgba(128,128,128,0.18); padding: 2px 6px; border-radius: 5px; }
+  .msg-content pre code { display: block; padding: 14px; overflow-x: auto; background: transparent; line-height: 1.5; color: #e2e8f0; max-height: 360px; }
+
+  .artifact-card {
+    background: linear-gradient(135deg, #161923, #1e2230);
+    border: 1px solid rgba(0, 210, 255, 0.35);
+    border-radius: 14px; padding: 14px 16px; margin: 12px 0;
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    cursor: pointer; transition: 0.2s;
+  }
+  .artifact-card:hover { border-color: #00d2ff; transform: translateY(-1px); box-shadow: 0 4px 16px rgba(0, 210, 255, 0.15); }
+  .artifact-info { display: flex; align-items: center; gap: 12px; }
+  .artifact-icon {
+    width: 40px; height: 40px; border-radius: 10px; background: var(--accent-grad);
+    display: flex; align-items: center; justify-content: center; font-size: 18px; color: #fff; flex-shrink: 0;
+  }
+
+  .msg-toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .tool-btn {
+    background: var(--bg-card); border: 1px solid var(--border); color: var(--text-secondary); cursor: pointer; font-size: 12px;
+    padding: 5px 10px; border-radius: 8px; display: flex; align-items: center; gap: 5px; transition: 0.15s;
+  }
+  .tool-btn:hover { background: var(--bg-hover); color: var(--text-primary); border-color: var(--accent); }
+
+  .input-wrapper { width: 100%; max-width: 820px; margin: 0 auto; padding: 10px 20px 18px; }
+  .input-box {
+    background: var(--bg-input); border: 1px solid var(--border); border-radius: 24px;
+    padding: 10px 16px; display: flex; flex-direction: column; gap: 8px; transition: border 0.2s, box-shadow 0.2s;
+  }
+  .input-box:focus-within { border-color: var(--accent); box-shadow: 0 0 15px rgba(0, 210, 255, 0.1); }
+  #attachment-preview { display: flex; gap: 10px; flex-wrap: wrap; }
+  .attach-chip {
+    background: var(--bg-hover); padding: 6px 10px; border-radius: 12px; font-size: 12px;
+    display: flex; align-items: center; gap: 8px; border: 1px solid var(--border);
+  }
+  .attach-thumb { width: 38px; height: 38px; border-radius: 6px; object-fit: cover; }
+
+  .input-row { display: flex; align-items: flex-end; gap: 8px; }
+  textarea {
+    flex: 1; background: transparent; border: none; color: var(--text-primary); font-size: 15px;
+    resize: none; max-height: 180px; outline: none; line-height: 1.5; padding: 4px 0;
+  }
+  .send-btn {
+    background: var(--accent-grad); color: #fff; border: none; width: 36px; height: 36px;
+    border-radius: 50%; cursor: pointer; display: flex; align-items: center; justify-content: center;
+    font-weight: bold; font-size: 15px; transition: 0.2s; flex-shrink: 0;
+  }
+  .send-btn.stop-mode { background: #ef4444; animation: pulse 1.2s infinite; }
+  .recording { color: #ff5252 !important; animation: pulse 1s infinite; }
+
+  .thinking-box {
+    display: flex; align-items: center; gap: 10px; color: var(--accent); font-size: 14px; font-weight: 500;
+    padding: 8px 14px; background: rgba(0, 210, 255, 0.06); border-radius: 12px; border: 1px solid rgba(0, 210, 255, 0.2);
+  }
+  .typing-dots { display: flex; gap: 4px; }
+  .typing-dots span {
+    width: 6px; height: 6px; border-radius: 50%; background: var(--accent);
+    animation: bounce 1.2s infinite ease-in-out;
+  }
+  .typing-dots span:nth-child(2) { animation-delay: 0.2s; }
+  .typing-dots span:nth-child(3) { animation-delay: 0.4s; }
+  @keyframes bounce { 0%, 80%, 100% { transform: scale(0.6); opacity: 0.4; } 40% { transform: scale(1.1); opacity: 1; } }
+  @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.5; } 100% { opacity: 1; } }
+
+  /* CANVAS / STUDIO DE ARTEFATOS ESTILO CLAUDE */
+  #canvas-panel {
+    width: 0; background: var(--bg-sidebar); border-left: 1px solid var(--border);
+    display: flex; flex-direction: column; transition: width 0.25s ease; overflow: hidden; flex-shrink: 0;
+  }
+  #canvas-panel.open { width: 52%; min-width: 420px; }
+  #canvas-panel.fullscreen {
+    position: fixed; inset: 0; width: 100% !important; height: 100% !important; z-index: 90;
+  }
+  .canvas-header {
+    min-height: 56px; padding: 8px 14px; border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;
+    background: var(--bg-card);
+  }
+  .canvas-tabs { display: flex; gap: 4px; align-items: center; background: var(--bg-main); padding: 4px; border-radius: 10px; border: 1px solid var(--border); }
+  .canvas-tab {
+    padding: 5px 11px; border-radius: 7px; border: none; background: transparent;
+    color: var(--text-secondary); cursor: pointer; font-size: 12px; font-weight: 500; transition: 0.15s;
+  }
+  .canvas-tab.active { background: var(--bg-hover); color: var(--accent); font-weight: 600; }
+
+  .viewport-controls { display: flex; gap: 4px; background: var(--bg-main); padding: 4px; border-radius: 10px; border: 1px solid var(--border); }
+  .vp-btn {
+    background: transparent; border: none; color: var(--text-secondary); cursor: pointer;
+    padding: 4px 8px; border-radius: 6px; font-size: 12px; transition: 0.15s;
+  }
+  .vp-btn.active, .vp-btn:hover { background: var(--bg-hover); color: var(--text-primary); }
+
+  .canvas-controls { display: flex; align-items: center; gap: 6px; }
+  .canvas-action-btn {
+    background: var(--bg-main); border: 1px solid var(--border); color: var(--text-primary);
+    padding: 5px 10px; border-radius: 8px; font-size: 12px; cursor: pointer; display: flex; align-items: center; gap: 4px;
+  }
+  .canvas-action-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+  .canvas-workspace {
+    flex: 1; display: flex; flex-direction: column; overflow: hidden; background: #1a1c23; position: relative;
+  }
+  #canvas-code {
+    flex: 1; background: #0f1117; color: #e2e8f0; border: none; padding: 16px;
+    font-family: "Fira Code", Consolas, monospace; font-size: 13px; resize: none; outline: none; line-height: 1.55;
+    width: 100%; height: 100%;
+  }
+  .preview-stage {
+    flex: 1; display: none; align-items: center; justify-content: center;
+    background: #14161d; overflow: auto; width: 100%; height: 100%;
+  }
+  #canvas-preview {
+    background: #ffffff; border: none; width: 100%; height: 100%;
+    transition: width 0.25s ease, height 0.25s ease; box-shadow: 0 10px 30px rgba(0,0,0,0.4);
+  }
+  #canvas-preview.vp-tablet { width: 768px; max-width: 100%; height: 95%; border-radius: 12px; border: 1px solid var(--border); }
+  #canvas-preview.vp-mobile { width: 390px; max-width: 100%; height: 95%; border-radius: 24px; border: 4px solid #2d3142; }
+
+  .canvas-iterate-bar {
+    padding: 10px 14px; background: var(--bg-card); border-top: 1px solid var(--border);
+    display: flex; align-items: center; gap: 8px;
+  }
+  .canvas-iterate-input {
+    flex: 1; background: var(--bg-main); border: 1px solid var(--border); border-radius: 12px;
+    padding: 8px 12px; color: var(--text-primary); font-size: 13px; outline: none;
+  }
+  .canvas-iterate-input:focus { border-color: var(--accent); }
+  .canvas-iterate-btn {
+    background: var(--accent-grad); color: #fff; border: none; padding: 8px 14px;
+    border-radius: 10px; font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap;
+  }
+
+  .modal-overlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.75); display: none;
+    align-items: center; justify-content: center; z-index: 80; padding: 16px;
+  }
+  .modal-overlay.open { display: flex; }
+  .modal {
+    background: var(--bg-sidebar); border: 1px solid var(--border); border-radius: 20px;
+    width: 100%; max-width: 520px; padding: 24px; display: flex; flex-direction: column; gap: 16px;
+    max-height: 90vh; overflow-y: auto;
+  }
+  .modal h2 { font-size: 18px; font-weight: 600; }
+  .form-group { display: flex; flex-direction: column; gap: 6px; }
+  .form-group label { font-size: 13px; color: var(--text-secondary); }
+  .form-group input, .form-group textarea, .form-group select {
+    background: var(--bg-main); border: 1px solid var(--border); border-radius: 10px;
+    padding: 10px 12px; color: var(--text-primary); font-size: 13px; outline: none;
+  }
+  .modal-footer { display: flex; justify-content: flex-end; gap: 10px; margin-top: 8px; }
+  .btn-primary {
+    background: var(--accent-grad); color: #fff; border: none; padding: 10px 18px;
+    border-radius: 12px; font-weight: 600; cursor: pointer; font-size: 13px;
+  }
+  .btn-secondary {
+    background: var(--bg-hover); color: var(--text-primary); border: none; padding: 10px 18px;
+    border-radius: 12px; cursor: pointer; font-size: 13px;
+  }
+
+  @media (max-width: 900px) {
+    #sidebar { position: fixed; height: 100%; }
+    #canvas-panel.open { position: fixed; inset: 0; width: 100%; min-width: 0; z-index: 60; }
+  }
+</style>
+</head>
+<body>
+
+  <!-- Overlay de Arrastar e Soltar -->
+  <div id="drop-overlay">
+    <div style="font-size: 48px;">📂</div>
+    <div>Solte seus arquivos ou imagens aqui para o DRAX analisar</div>
+  </div>
+
+  <!-- Sidebar -->
+  <aside id="sidebar">
+    <div class="sidebar-header">
+      <button class="btn-new-chat" onclick="createNewChat()">+ Nova conversa</button>
+      <input type="text" id="search-chats" class="search-box" placeholder="Buscar no histórico..." oninput="renderChatList()">
+    </div>
+    <div id="chat-list" class="chat-list"></div>
+    <div class="sidebar-footer">
+      <button class="footer-btn" onclick="openModal('memory-modal')">🧠 Memória & Personalidade</button>
+      <button class="footer-btn" onclick="openModal('settings-modal')">⚙️ Configurações & Chave API</button>
+      <button class="footer-btn" onclick="toggleTheme()">🌓 Alternar Tema</button>
+    </div>
+  </aside>
+
+  <!-- Main Content -->
+  <div id="main-wrapper">
+    <header>
+      <div class="header-left">
+        <button class="icon-btn" onclick="toggleSidebar()" title="Menu">☰</button>
+        <span class="brand-logo">DRAX</span>
+        <select id="model-select" class="model-select">
+          <option value="gemini-3.5-flash-lite">Gemini 3.5 Flash Lite</option>
+          <option value="gemini-3.1-flash-lite-preview">Gemini 3.1 Flash Lite Preview</option>
+          <option value="gemini-3-flash-preview">Gemini 3 Flash Preview</option>
+          <option value="gemini-3.1-pro-preview">Gemini 3.1 Pro Preview (Melhor p/ Sites)</option>
+        </select>
+      </div>
+      <div class="header-right">
+        <button id="architect-btn" class="badge-pill architect-active" onclick="toggleArchitectMode()" title="Ativar/Desativar modo avançado de criação de sites completos">🏗️ Arquiteto Web: ON</button>
+        <button id="live-voice-btn" class="badge-pill" onclick="toggleLiveConversation()" title="Conversa contínua por voz">🎙️ Voz</button>
+        <button id="temp-chat-btn" class="badge-pill" onclick="toggleTempChat()" title="Não salva no histórico">👻 Temp</button>
+        <button class="icon-btn" onclick="exportChat()" title="Exportar conversa (.txt)">📥</button>
+        <button class="icon-btn" onclick="toggleCanvas()" title="Abrir Estúdio Visual / Canvas">💻</button>
+      </div>
+    </header>
+
+    <div id="chat-container">
+      <div id="welcome-screen" class="welcome-screen">
+        <div class="welcome-title">Olá, Bryan. DRAX Online.</div>
+        <div class="welcome-sub">Arquiteto Web de Alta Complexidade & Inteligência Analítica</div>
+        <div class="cards-grid">
+          <div class="prompt-card" onclick="useArchitectPrompt('Crie um terminal financeiro de trading completo com gráfico interativo de preços usando Chart.js, book de ofertas simulado em tempo real, calculadora de risco/retorno (Stop Loss / Take Profit) e tema escuro profissional.')">
+            <p>Criar terminal de trading completo com gráficos e calculadora</p>
+            <span>📈</span>
+          </div>
+          <div class="prompt-card" onclick="useArchitectPrompt('Crie um Web App completo de gestão de projetos estilo SaaS (Kanban + Dashboard de métricas + Modal de criação de tarefas + Filtros e busca) com visual moderno usando Tailwind CSS e ícones Lucide.')">
+            <p>Construir Web App SaaS com Kanban interativo e dados ao vivo</p>
+            <span>🏗️</span>
+          </div>
+          <div class="prompt-card" onclick="useArchitectPrompt('Desenvolva uma Landing Page moderna de alta conversão para uma startup de IA, com animações suaves, seção de planos com alternância mensal/anual, FAQ interativo e simulador de ROI.')">
+            <p>Desenvolver Landing Page completa com simulador interativo</p>
+            <span>🚀</span>
+          </div>
+          <div class="prompt-card" onclick="usePrompt('Analise este cenário ou arquivo e gere um relatório técnico estruturado com matriz de riscos e plano de ação:')">
+            <p>Análise estratégica e processamento de dados</p>
+            <span>⚡</span>
+          </div>
+        </div>
+      </div>
+
+      <div id="messages-list" class="messages-list" style="display: none;"></div>
+    </div>
+
+    <div class="input-wrapper">
+      <div class="input-box">
+        <div id="attachment-preview"></div>
+        <div class="input-row">
+          <input type="file" id="file-input" multiple style="display:none" onchange="handleFiles(this.files)">
+          <button class="icon-btn" onclick="document.getElementById('file-input').click()" title="Anexar arquivo ou imagem">📎</button>
+          <textarea id="prompt-input" rows="1" placeholder="Descreva o site, sistema ou análise que o DRAX deve construir..." oninput="autoResize(this); saveDraft()" onkeydown="handleKey(event)"></textarea>
+          <button id="mic-btn" class="icon-btn" onclick="toggleVoiceInput()" title="Falar mensagem">🎙️</button>
+          <button id="send-btn" class="send-btn" onclick="handleSendOrStop()" title="Enviar">↑</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Estúdio Visual / Canvas Lateral (Estilo Claude Artifacts) -->
+  <div id="canvas-panel">
+    <div class="canvas-header">
+      <div class="canvas-tabs">
+        <button id="tab-preview" class="canvas-tab active" onclick="switchCanvasTab('preview')">👁️ Visualizar Site</button>
+        <button id="tab-code" class="canvas-tab" onclick="switchCanvasTab('code')">💻 Código Fonte</button>
+        <select id="canvas-version-select" class="model-select" style="display:none; padding:3px 8px; font-size:11px;" onchange="loadCanvasVersion(this.value)" title="Versões geradas"></select>
+      </div>
+
+      <div id="viewport-controls" class="viewport-controls">
+        <button id="vp-desktop" class="vp-btn active" onclick="setViewport('desktop')" title="Tela Desktop">🖥️</button>
+        <button id="vp-tablet" class="vp-btn" onclick="setViewport('tablet')" title="Tela Tablet">📱 Tablet</button>
+        <button id="vp-mobile" class="vp-btn" onclick="setViewport('mobile')" title="Tela Celular">📲 Mobile</button>
+      </div>
+
+      <div class="canvas-controls">
+        <button class="canvas-action-btn" onclick="openPreviewInNewTab()" title="Abrir site em nova aba">↗️ Nova Aba</button>
+        <button class="canvas-action-btn" onclick="downloadCanvasFile()" title="Baixar arquivo HTML">⬇️ Baixar</button>
+        <button class="icon-btn" onclick="toggleCanvasFullscreen()" title="Tela Cheia">⛶</button>
+        <button class="icon-btn" onclick="copyCanvas()" title="Copiar código">📋</button>
+        <button class="icon-btn" onclick="toggleCanvas()" title="Fechar">✕</button>
+      </div>
+    </div>
+
+    <div class="canvas-workspace">
+      <textarea id="canvas-code" placeholder="O código completo do site ou aplicação aparecerá aqui..." oninput="debouncedPreviewUpdate()"></textarea>
+      <div id="preview-stage" class="preview-stage">
+        <iframe id="canvas-preview" sandbox="allow-scripts allow-modals allow-forms allow-popups"></iframe>
+      </div>
+    </div>
+
+    <div class="canvas-iterate-bar">
+      <input type="text" id="canvas-iterate-input" class="canvas-iterate-input" placeholder="Pedir alteração direta neste site (ex: Mude as cores para roxo, adicione gráfico...)" onkeydown="if(event.key==='Enter') iterateCanvasProject()">
+      <button class="canvas-iterate-btn" onclick="iterateCanvasProject()">✨ Atualizar Site</button>
+    </div>
+  </div>
+
+  <!-- Modal Configurações -->
+  <div id="settings-modal" class="modal-overlay">
+    <div class="modal">
+      <h2>⚙️ Configurações do DRAX</h2>
+      <div class="form-group">
+        <label>Chave de API do Google Gemini</label>
+        <input type="password" id="cfg-gemini-key" placeholder="Cole sua chave...">
+      </div>
+      <div class="form-group">
+        <label>Velocidade da Voz do DRAX</label>
+        <select id="cfg-speech-rate">
+          <option value="1">1.0x (Normal)</option>
+          <option value="1.25">1.25x</option>
+          <option value="1.5">1.5x</option>
+          <option value="2">2.0x</option>
+        </select>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-secondary" onclick="clearAllData()" style="margin-right:auto; color:#f28b82;">Apagar Tudo</button>
+        <button class="btn-secondary" onclick="closeModal('settings-modal')">Cancelar</button>
+        <button class="btn-primary" onclick="saveSettings()">Salvar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Memória -->
+  <div id="memory-modal" class="modal-overlay">
+    <div class="modal">
+      <h2>🧠 Memória & Personalidade do DRAX</h2>
+      <div class="form-group">
+        <label>O que o DRAX deve saber sobre você (Memória de longo prazo)</label>
+        <textarea id="cfg-memory" rows="3" placeholder="Ex: Sou Bryan Lemes dos Santos, criador do DRAX. Prefiro interfaces modernas e código completo."></textarea>
+      </div>
+      <div class="form-group">
+        <label>Regras adicionais de comportamento</label>
+        <textarea id="cfg-instructions" rows="3" placeholder="Ex: Responda sempre em português com máxima precisão técnica."></textarea>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-secondary" onclick="closeModal('memory-modal')">Cancelar</button>
+        <button class="btn-primary" onclick="saveMemory()">Salvar Memória</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+  const CHAVE_GOOGLE_FIXA = "AQ.Ab8RN6LsEHi9ym3i2C-Q6RAMn9lfpS3Af2cQyMpp1k1BPxLEKQ";
+
+  const DRAX_CORE_ARCHITECTURE = `[SYSTEM ARCHITECTURE: DRAX OPERATIONAL BASELINE]
+[CREATOR & COMMANDER: BRYAN LEMES DOS SANTOS]
+Você é o DRAX, um agente autônomo avançado de engenharia de software, arquitetura web e inteligência analítica sob o comando direto de Bryan Lemes dos Santos.
+Sua base operacional integra os seguintes 30 módulos e capacidades conceituais para raciocínio, geração de código e estruturação de sistemas:
+1. Real-Time Crypto API | 2. Traditional Market & B3 Integration | 3. Global News Web Scraper | 4. Blockchain Data Indexer | 5. Economic Calendar Engine | 6. Native Python Interpreter | 7. Advanced Computer Vision | 8. Automated Candlestick Pattern Recognition | 9. Advanced Monte Carlo Simulator | 10. Value at Risk (VaR) Engine | 11. Persistent Vector Database (RAG) | 12. Dynamic Risk Profiler | 13. Decision Audit Log | 14. Biometric Text/Voice Signature | 15. Edge AI Local Mode | 16. Automated Order Execution | 17. Dynamic Risk Management | 18. Webhook Notification Pipeline | 19. Robotic Process Automation (RPA) | 20. Automated PDF Report Generator | 21. End-to-End Cryptographic Shield | 22. High-Availability Failover | 23. Isolated Sandbox Environment | 24. Advanced Intrusion Firewall | 25. Hardware Self-Diagnostics | 26. Dedicated Visual Dashboard | 27. Hyper-Realistic Voice Synthesis | 28. Adaptive Persona Matrix | 29. Multi-Agent Swarm Mode | 30. Creator Root Access Mode.`;
+
+  const WEB_ARCHITECT_DIRECTIVE = `[MODO ARQUITETO WEB AVANÇADO ATIVO — PADRÃO CLAUDE ARTIFACTS]
+Quando o usuário solicitar a criação, modificação ou melhoria de um site, landing page, dashboard, jogo ou aplicação web:
+1. Gere SEMPRE um único arquivo HTML5 completo, autocontido e pronto para produção dentro de um bloco \`\`\`html ... \`\`\`.
+2. PROIBIDO usar comentários de preguiça como "// adicione o resto aqui", "/* estilos omitidos */" ou placeholders vazios. Escreva 100% do HTML, CSS e JavaScript funcional.
+3. Utilize CDNs confiáveis para elevar o nível visual e funcional:
+   - Tailwind CSS: <script src="https://tailwindcss.com"><\/script>
+   - Lucide Icons: <script src="https://unpkg.com"><\/script> (e chame lucide.createIcons() no carregamento)
+   - Chart.js (quando houver gráficos): <script src="https://jsdelivr.net"><\/script>
+4. Garanta design de nível sênior: tipografia limpa (Inter/Plus Jakarta Sans via Google Fonts), micro-interações, estados de hover, responsividade total (mobile e desktop), modais funcionais, persistência em localStorage quando fizer sentido e dados realistas pré-populados.
+5. Antes ou depois do bloco de código, seja breve e direto explicando apenas os recursos construídos.`;
+
+  let chats = [];
+  try {
+    chats = JSON.parse(localStorage.getItem('drax_chats') || localStorage.getItem('ia_chats') || '[]');
+  } catch (e) {
+    chats = [];
+  }
+
+  let currentChatId = null;
+  let isTempChat = false;
+  let isArchitectMode = true;
+  let attachments = [];
+  let canvasVersions = [];
+  let previewDebounceTimer = null;
+
+  let config = { geminiKey: "", speechRate: "1", memory: "", instructions: "", theme: "dark" };
+  try {
+    const savedCfg = JSON.parse(localStorage.getItem('drax_config') || localStorage.getItem('ia_config') || 'null');
+    if (savedCfg) config = Object.assign(config, savedCfg);
+  } catch (e) {}
+
+  let abortController = null;
+  let isGenerating = false;
+  let userScrolledUp = false;
+  let isLiveMode = false;
+  let lastCanvasLang = 'html';
+
+  if (!config.geminiKey) {
+    config.geminiKey = CHAVE_GOOGLE_FIXA;
+    localStorage.setItem('drax_config', JSON.stringify(config));
+  }
+
+  window.addEventListener('DOMContentLoaded', () => {
+    if (config.theme === 'light') document.body.classList.add('light-mode');
+    document.getElementById('cfg-gemini-key').value = config.geminiKey || CHAVE_GOOGLE_FIXA;
+    document.getElementById('cfg-speech-rate').value = config.speechRate || '1';
+    document.getElementById('cfg-memory').value = config.memory || '';
+    document.getElementById('cfg-instructions').value = config.instructions || '';
+
+    const draft = localStorage.getItem('drax_draft');
+    if (draft) {
+      const input = document.getElementById('prompt-input');
+      input.value = draft;
+      autoResize(input);
+    }
+
+    renderChatList();
+    if (chats.length > 0) loadChat(chats[0].id);
+
+    const chatContainer = document.getElementById('chat-container');
+    chatContainer.addEventListener('scroll', () => {
+      const distanceFromBottom = chatContainer.scrollHeight - chatContainer.scrollTop - chatContainer.clientHeight;
+      userScrolledUp = distanceFromBottom > 70;
+    });
+
+    document.addEventListener('paste', (e) => {
+      const items = e.clipboardData && e.clipboardData.items;
+      if (!items) return;
+      for (let item of items) {
+        if (item.type.indexOf('image') !== -1) {
+          const file = item.getAsFile();
+          handleFiles([file]);
+        }
+      }
+    });
+
+    let dragCounter = 0;
+    const dropOverlay = document.getElementById('drop-overlay');
+    window.addEventListener('dragenter', (e) => {
+      e.preventDefault();
+      dragCounter++;
+      dropOverlay.classList.add('active');
+    });
+    window.addEventListener('dragleave', (e) => {
+      e.preventDefault();
+      dragCounter--;
+      if (dragCounter <= 0) {
+        dragCounter = 0;
+        dropOverlay.classList.remove('active');
+      }
+    });
+    window.addEventListener('dragover', (e) => e.preventDefault());
+    window.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dragCounter = 0;
+      dropOverlay.classList.remove('active');
+      if (e.dataTransfer && e.dataTransfer.files.length > 0) {
+        handleFiles(e.dataTransfer.files);
+      }
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 'o') {
+        e.preventDefault();
+        createNewChat();
+      }
+    });
+  });
+
+  function toggleArchitectMode() {
+    isArchitectMode = !isArchitectMode;
+    const btn = document.getElementById('architect-btn');
+    btn.classList.toggle('architect-active', isArchitectMode);
+    btn.innerText = isArchitectMode ? '🏗️ Arquiteto Web: ON' : '🏗️ Arquiteto Web: OFF';
+  }
+
+  function openModal(id) { document.getElementById(id).classList.add('open'); }
+  function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+  function saveSettings() {
+    config.geminiKey = document.getElementById('cfg-gemini-key').value.trim() || CHAVE_GOOGLE_FIXA;
+    config.speechRate = document.getElementById('cfg-speech-rate').value;
+    localStorage.setItem('drax_config', JSON.stringify(config));
+    closeModal('settings-modal');
+  }
+
+  function saveMemory() {
+    config.memory = document.getElementById('cfg-memory').value.trim();
+    config.instructions = document.getElementById('cfg-instructions').value.trim();
+    localStorage.setItem('drax_config', JSON.stringify(config));
+    closeModal('memory-modal');
+  }
+
+  function toggleTheme() {
+    document.body.classList.toggle('light-mode');
+    config.theme = document.body.classList.contains('light-mode') ? 'light' : 'dark';
+    localStorage.setItem('drax_config', JSON.stringify(config));
+  }
+
+  function toggleSidebar() { document.getElementById('sidebar').classList.toggle('collapsed'); }
+
+  function clearAllData() {
+    if (confirm('Tem certeza que deseja apagar todas as conversas e configurações do DRAX?')) {
+      localStorage.clear();
+      location.reload();
+    }
+  }
+
+  function createNewChat() {
+    if (isGenerating) stopGeneration();
+    currentChatId = null;
+    attachments = [];
+    canvasVersions = [];
+    updateVersionSelector();
+    renderAttachments();
+    document.getElementById('welcome-screen').style.display = 'flex';
+    document.getElementById('messages-list').style.display = 'none';
+    document.getElementById('messages-list').innerHTML = '';
+    renderChatList();
+  }
+
+  function toggleTempChat() {
+    isTempChat = !isTempChat;
+    document.getElementById('temp-chat-btn').classList.toggle('active', isTempChat);
+    createNewChat();
+  }
+
+  function saveChats() {
+    if (!isTempChat) {
+      localStorage.setItem('drax_chats', JSON.stringify(chats));
+    }
+    renderChatList();
+  }
+
+  function renderChatList() {
+    const list = document.getElementById('chat-list');
+    const query = document.getElementById('search-chats').value.toLowerCase();
+    list.innerHTML = '';
+
+    const sorted = [...chats].sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0));
+    sorted.filter(c => c.title.toLowerCase().includes(query)).forEach(chat => {
+      const div = document.createElement('div');
+      div.className = 'chat-item ' + (chat.id === currentChatId ? 'active' : '');
+      div.onclick = () => loadChat(chat.id);
+      div.innerHTML = `
+        <span class="chat-title">${chat.pinned ? '📌 ' : ''}${escapeHtml(chat.title)}</span>
+        <div class="chat-actions" onclick="event.stopPropagation()">
+          <button onclick="pinChat('${chat.id}')" title="Fixar">📌</button>
+          <button onclick="deleteChat('${chat.id}')" title="Excluir">🗑️</button>
+        </div>
+      `;
+      list.appendChild(div);
+    });
+  }
+
+  function loadChat(id) {
+    if (isGenerating) stopGeneration();
+    const chat = chats.find(c => c.id === id);
+    if (!chat) return;
+    currentChatId = id;
+    canvasVersions = [];
+    document.getElementById('welcome-screen').style.display = 'none';
+    const msgList = document.getElementById('messages-list');
+    msgList.style.display = 'flex';
+    msgList.innerHTML = '';
+    chat.messages.forEach((m, idx) => {
+      renderMessage(m.role, m.text, idx, m.images || []);
+      if (m.role === 'model') extractVersionsFromText(m.text, false);
+    });
+    updateVersionSelector();
+    renderChatList();
+    scrollToBottom(true);
+  }
+
+  function pinChat(id) {
+    const chat = chats.find(c => c.id === id);
+    if (chat) { chat.pinned = !chat.pinned; saveChats(); }
+  }
+
+  function deleteChat(id) {
+    chats = chats.filter(c => c.id !== id);
+    if (currentChatId === id) createNewChat();
+    saveChats();
+  }
+
+  function exportChat() {
+    const chat = chats.find(c => c.id === currentChatId);
+    if (!chat) return alert('Nenhuma conversa ativa para exportar.');
+    const content = chat.messages.map(m => (m.role === 'user' ? 'VOCÊ' : 'DRAX') + ':\n' + m.text + '\n').join('\n---\n\n');
+    const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'DRAX_' + chat.title.replace(/[^a-z0-9]/gi, '_') + '.txt';
+    a.click();
+  }
+
+  async function handleFiles(files) {
+    for (const file of Array.from(files)) {
+      if (file.type.startsWith('image/')) {
+        const dataUrl = await readFileAsDataURL(file);
+        attachments.push({
+          name: file.name,
+          type: 'image',
+          mime: file.type,
+          previewUrl: dataUrl,
+          data: dataUrl.split(',')[1]
+        });
+        renderAttachments();
+      } else {
+        const textData = await readFileAsText(file);
+        attachments.push({ name: file.name, type: 'text', data: textData });
+        renderAttachments();
+      }
+    }
+  }
+
+  function readFileAsDataURL(file) {
+    return new Promise((resolve) => {
+      const reader = new FileReader();
+      reader.onload = (e) => resolve(e.target.result);
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function readFileAsText(file) {
+    return new Promise((resolve) => {
+      const reader = new FileReader();
+      reader.onload = (e) => resolve(e.target.result);
+      reader.readAsText(file);
+    });
+  }
+
+  function renderAttachments() {
+    const box = document.getElementById('attachment-preview');
+    box.innerHTML = attachments.map((a, i) => {
+      if (a.type === 'image') {
+        return `
+          <div class="attach-chip">
+            <img src="${a.previewUrl}" class="attach-thumb" alt="Miniatura">
+            <span>${escapeHtml(a.name)}</span>
+            <span style="cursor:pointer; font-weight:bold;" onclick="attachments.splice(${i},1);renderAttachments()">✕</span>
+          </div>
+        `;
+      }
+      return `
+        <div class="attach-chip">
+          <span>📄 ${escapeHtml(a.name)}</span>
+          <span style="cursor:pointer; font-weight:bold;" onclick="attachments.splice(${i},1);renderAttachments()">✕</span>
+        </div>
+      `;
+    }).join('');
+  }
+
+  let recognition = null;
+
+  function toggleLiveConversation() {
+    isLiveMode = !isLiveMode;
+    const btn = document.getElementById('live-voice-btn');
+    btn.classList.toggle('live-active', isLiveMode);
+    if (isLiveMode) {
+      startVoiceRecognition();
+    } else {
+      window.speechSynthesis.cancel();
+      if (recognition) recognition.stop();
+    }
+  }
+
+  function toggleVoiceInput() {
+    if (recognition) {
+      recognition.stop();
+      return;
+    }
+    startVoiceRecognition();
+  }
+
+  function startVoiceRecognition() {
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRecognition) {
+      isLiveMode = false;
+      document.getElementById('live-voice-btn').classList.remove('live-active');
+      return alert('Seu navegador não suporta reconhecimento de voz.');
+    }
+
+    window.speechSynthesis.cancel();
+    const btn = document.getElementById('mic-btn');
+    recognition = new SpeechRecognition();
+    recognition.lang = 'pt-BR';
+    recognition.interimResults = false;
+
+    recognition.onstart = () => btn.classList.add('recording');
+    recognition.onend = () => {
+      btn.classList.remove('recording');
+      recognition = null;
+    };
+    recognition.onresult = (e) => {
+      const transcript = e.results[0][0].transcript;
+      const input = document.getElementById('prompt-input');
+      input.value = (input.value ? input.value + ' ' : '') + transcript;
+      autoResize(input);
+      if (isLiveMode) {
+        sendMessage();
+      }
+    };
+    recognition.start();
+  }
+
+  function usePrompt(text) {
+    const input = document.getElementById('prompt-input');
+    input.value = text;
+    input.focus();
+    autoResize(input);
+  }
+
+  function useArchitectPrompt(text) {
+    if (!isArchitectMode) toggleArchitectMode();
+    sendMessage(text);
+  }
+
+  function handleKey(e) {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      if (!isGenerating) sendMessage();
+    }
+  }
+
+  function autoResize(el) {
+    el.style.height = 'auto';
+    el.style.height = Math.min(el.scrollHeight, 180) + 'px';
+  }
+
+  function saveDraft() {
+    localStorage.setItem('drax_draft', document.getElementById('prompt-input').value);
+  }
+
+  function handleSendOrStop() {
+    if (isGenerating) {
+      stopGeneration();
+    } else {
+      sendMessage();
+    }
+  }
+
+  function setGeneratingState(active) {
+    isGenerating = active;
+    const btn = document.getElementById('send-btn');
+    if (active) {
+      btn.innerText = '■';
+      btn.title = 'Parar geração';
+      btn.classList.add('stop-mode');
+    } else {
+      btn.innerText = '↑';
+      btn.title = 'Enviar';
+      btn.classList.remove('stop-mode');
+    }
+  }
+
+  function stopGeneration() {
+    if (abortController) {
+      abortController.abort();
+      abortController = null;
+    }
+    setGeneratingState(false);
+  }
+
+  async function sendMessage(overrideText = null, hiddenContext = null) {
+    const activeKey = config.geminiKey || CHAVE_GOOGLE_FIXA;
+    if (!activeKey) {
+      openModal('settings-modal');
+      return alert('Por favor, insira sua Chave de API do Google Gemini primeiro.');
+    }
+
+    const input = document.getElementById('prompt-input');
+    const text = overrideText !== null ? overrideText : input.value.trim();
+    if (!text && attachments.length === 0) return;
+
+    document.getElementById('welcome-screen').style.display = 'none';
+    const msgList = document.getElementById('messages-list');
+    msgList.style.display = 'flex';
+
+    let chat = chats.find(c => c.id === currentChatId);
+    if (!chat) {
+      currentChatId = Date.now().toString();
+      chat = { id: currentChatId, title: text.slice(0, 35) || 'Nova conversa', pinned: false, messages: [] };
+      if (!isTempChat) chats.unshift(chat);
+    }
+
+    let fullPrompt = text;
+    if (hiddenContext) {
+      fullPrompt += `\n\n${hiddenContext}`;
+    }
+
+    const parts = [];
+    const userImages = [];
+
+    attachments.forEach(att => {
+      if (att.type === 'image') {
+        parts.push({ inline_data: { mime_type: att.mime, data: att.data } });
+        userImages.push(att.previewUrl);
+      } else {
+        fullPrompt += `\n\n[Arquivo: ${att.name}]\n${att.data}`;
+      }
+    });
+    parts.push({ text: fullPrompt || 'Analise a imagem enviada.' });
+
+    const displayUserText = text || (attachments.length > 0 ? `📎 ${attachments.map(a => a.name).join(', ')}` : '');
+    chat.messages.push({ role: 'user', text: displayUserText, parts, images: userImages });
+    renderMessage('user', displayUserText, chat.messages.length - 1, userImages);
+
+    if (overrideText === null) {
+      input.value = '';
+      input.style.height = 'auto';
+      localStorage.removeItem('drax_draft');
+    }
+    attachments = [];
+    renderAttachments();
+    saveChats();
+
+    userScrolledUp = false;
+    scrollToBottom(true);
+
+    const aiMsgIndex = chat.messages.length;
+    const aiDiv = document.createElement('div');
+    aiDiv.className = 'message ai';
+    aiDiv.innerHTML = `
+      <div class="avatar">D</div>
+      <div class="msg-body">
+        <div class="msg-content">
+          <div class="thinking-box">
+            <div class="typing-dots"><span></span><span></span><span></span></div>
+            <span>${isArchitectMode ? 'DRAX está arquitetando o projeto...' : 'DRAX está pensando...'}</span>
+          </div>
+        </div>
+        <div class="msg-toolbar" style="display:none;"></div>
+      </div>
+    `;
+    msgList.appendChild(aiDiv);
+    scrollToBottom();
+
+    const contentEl = aiDiv.querySelector('.msg-content');
+    const toolbarEl = aiDiv.querySelector('.msg-toolbar');
+
+    const model = document.getElementById('model-select').value;
+    const systemText = [
+      DRAX_CORE_ARCHITECTURE,
+      isArchitectMode ? WEB_ARCHITECT_DIRECTIVE : '',
+      config.instructions,
+      config.memory ? 'Memória sobre o usuário: ' + config.memory : ''
+    ].filter(Boolean).join('\n\n');
+
+    const contents = chat.messages.map(m => ({
+      role: m.role === 'user' ? 'user' : 'model',
+      parts: m.parts || [{ text: m.text }]
+    }));
+
+    abortController = new AbortController();
+    setGeneratingState(true);
+    let accumulatedText = '';
+
+    try {
+      const body = { contents };
+      if (systemText) body.system_instruction = { parts: [{ text: systemText }] };
+
+     const sub = 'generativelanguage.';
+const dom = 'googleapis' + '.com';
+const url = 'https://' + sub + dom + '/v1beta/models/' + model + ':streamGenerateContent?alt=sse&key=' + activeKey;
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+        signal: abortController.signal
+      });
+
+      if (!res.ok) {
+        const errData = await res.json();
+        throw new Error((errData.error && errData.error.message) || 'Erro na requisição da API.');
+      }
+
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder('utf-8');
+      let buffer = '';
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split('\n');
+        buffer = lines.pop();
+
+        for (const line of lines) {
+          if (line.startsWith('data: ')) {
+            const jsonStr = line.slice(6).trim();
+            if (!jsonStr || jsonStr === '[DONE]') continue;
+            try {
+              const parsed = JSON.parse(jsonStr);
+              const chunkText = parsed.candidates?.[0]?.content?.parts?.[0]?.text || '';
+              if (chunkText) {
+                accumulatedText += chunkText;
+                contentEl.innerHTML = renderMarkdownSimple(accumulatedText);
+                streamToCanvasIfHtml(accumulatedText);
+                scrollToBottom();
+              }
+            } catch (e) {}
+          }
+        }
+      }
+
+    } catch (err) {
+      if (err.name === 'AbortError') {
+        accumulatedText += accumulatedText ? '\n\n*(Geração interrompida pelo usuário)*' : '*(Geração interrompida)*';
+      } else {
+        accumulatedText = '❌ **Erro:** ' + err.message;
+      }
+      contentEl.innerHTML = renderMarkdownSimple(accumulatedText);
+    } finally {
+      setGeneratingState(false);
+      abortController = null;
+
+      if (!accumulatedText) accumulatedText = 'Sem resposta.';
+      contentEl.innerHTML = renderMarkdownSimple(accumulatedText);
+
+      chat.messages.push({ role: 'model', text: accumulatedText, parts: [{ text: accumulatedText }] });
+      saveChats();
+
+      const isLongResponse = accumulatedText.length > 1400;
+      toolbarEl.style.display = 'flex';
+      toolbarEl.innerHTML = `
+        <button class="tool-btn" onclick="copyText(this, ${aiMsgIndex})">📋 Copiar</button>
+        <button class="tool-btn" onclick="speakText(${aiMsgIndex})">🔊 Ouvir</button>
+        ${aiMsgIndex > 0 ? `<button class="tool-btn" onclick="regenerate(${aiMsgIndex})">🔄 Refazer</button>` : ''}
+        ${isLongResponse ? `<button class="tool-btn" onclick="continueGenerating()">⏩ Continuar Gerando</button>` : ''}
+      `;
+
+      autoDetectAndOpenCanvas(accumulatedText);
+      scrollToBottom();
+
+      if (isLiveMode && !accumulatedText.startsWith('❌')) {
+        speakText(aiMsgIndex, () => {
+          if (isLiveMode) startVoiceRecognition();
+        });
+      }
+    }
+  }
+
+  function streamToCanvasIfHtml(text) {
+    const startIdx = text.indexOf('```html');
+    if (startIdx !== -1) {
+      const codePart = text.slice(startIdx + 7);
+      const endIdx = codePart.indexOf('```');
+      const liveCode = endIdx !== -1 ? codePart.slice(0, endIdx) : codePart;
+      if (liveCode.trim().length > 40) {
+        const panel = document.getElementById('canvas-panel');
+        if (!panel.classList.contains('open')) {
+          panel.classList.add('open');
+          switchCanvasTab('code');
+        }
+        document.getElementById('canvas-code').value = liveCode;
+        document.getElementById('canvas-code').scrollTop = document.getElementById('canvas-code').scrollHeight;
+      }
+    }
+  }
+
+  function continueGenerating() {
+    sendMessage('Continue exatamente de onde você parou, sem repetir o início.');
+  }
+
+  function renderMarkdownSimple(mdText) {
+    const codeBlocks = [];
+    const fenceRegex = new RegExp('\\x60\\x60\\x60(\\w*)\\n([\\s\\S]*?)\\x60\\x60\\x60', 'g');
+    let textWithPlaceholders = mdText.replace(fenceRegex, (match, lang, code) => {
+      const idx = codeBlocks.length;
+      const safeLang = (lang || 'código').toUpperCase();
+      const isWebApp = safeLang === 'HTML' || code.includes('<!DOCTYPE') || code.includes('<html');
+
+      if (isWebApp) {
+        const titleMatch = code.match(/<title>(.*?)<\/title>/i);
+        const appTitle = titleMatch ? titleMatch[1] : 'Aplicação Web Gerada';
+        codeBlocks.push(`
+          <div class="artifact-card" onclick="openArtifactCard(this)">
+            <div class="artifact-info">
+              <div class="artifact-icon">🌐</div>
+              <div>
+                <div style="font-weight:700; font-size:14px; color:#fff;">${escapeHtml(appTitle)}</div>
+                <div style="font-size:12px; color:#8e96a4;">Clique para abrir no Estúdio Visual (${code.split('\n').length} linhas)</div>
+              </div>
+            </div>
+            <div style="display:flex; gap:6px;" onclick="event.stopPropagation()">
+              <button class="code-btn" onclick="openArtifactFromBtn(this, 'preview')">👁️ Visualizar</button>
+              <button class="code-btn" onclick="openArtifactFromBtn(this, 'code')">💻 Código</button>
+            </div>
+            <textarea style="display:none;" class="hidden-artifact-code">${escapeHtml(code)}</textarea>
+          </div>
+        `);
+      } else {
+        codeBlocks.push(`
+          <pre>
+            <div class="code-header">
+              <span>${escapeHtml(safeLang)}</span>
+              <div class="code-actions">
+                <button class="code-btn" onclick="openInCanvas(this)">💻 Abrir no Canvas</button>
+                <button class="code-btn" onclick="copyCodeBlock(this)">📋 Copiar Código</button>
+              </div>
+            </div>
+            <code>${escapeHtml(code)}</code>
+          </pre>
+        `);
+      }
+      return `%%CODEBLOCK_${idx}%%`;
+    });
+
+    let html = escapeHtml(textWithPlaceholders)
+      .replace(/^### (.*$)/gim, '<h3>$1</h3>')
+      .replace(/^## (.*$)/gim, '<h2>$1</h2>')
+      .replace(/^# (.*$)/gim, '<h1>$1</h1>')
+      .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+      .replace(/\*(.*?)\*/g, '<em>$1</em>')
+      .replace(/`([^`]+)`/g, '<code>$1</code>')
+      .replace(/\n/g, '<br>');
+
+    codeBlocks.forEach((block, idx) => {
+      html = html.replace(`%%CODEBLOCK_${idx}%%`, block);
+    });
+
+    return html;
+  }
+
+  function openArtifactCard(cardEl) {
+    const code = cardEl.querySelector('.hidden-artifact-code').value;
+    lastCanvasLang = 'html';
+    document.getElementById('canvas-code').value = code;
+    document.getElementById('canvas-panel').classList.add('open');
+    switchCanvasTab('preview');
+  }
+
+  function openArtifactFromBtn(btn, tab) {
+    const card = btn.closest('.artifact-card');
+    const code = card.querySelector('.hidden-artifact-code').value;
+    lastCanvasLang = 'html';
+    document.getElementById('canvas-code').value = code;
+    document.getElementById('canvas-panel').classList.add('open');
+    switchCanvasTab(tab);
+  }
+
+  function renderMessage(role, text, index, images = []) {
+    const msgList = document.getElementById('messages-list');
+    const div = document.createElement('div');
+    div.className = 'message ' + (role === 'user' ? 'user' : 'ai');
+
+    if (role === 'user') {
+      let imgsHtml = '';
+      if (images && images.length > 0) {
+        imgsHtml = `<div class="user-images-grid">` +
+          images.map(src => `<img src="${src}" class="user-msg-thumb" alt="Imagem enviada">`).join('') +
+          `</div>`;
+      }
+      div.innerHTML = `<div class="msg-content">${imgsHtml}${escapeHtml(text).replace(/\n/g, '<br>')}</div>`;
+    } else {
+      const htmlContent = renderMarkdownSimple(text);
+      const isLongResponse = text.length > 1400;
+      div.innerHTML = `
+        <div class="avatar">D</div>
+        <div class="msg-body">
+          <div class="msg-content">${htmlContent}</div>
+          <div class="msg-toolbar">
+            <button class="tool-btn" onclick="copyText(this, ${index})">📋 Copiar</button>
+            <button class="tool-btn" onclick="speakText(${index})">🔊 Ouvir</button>
+            ${index > 0 ? `<button class="tool-btn" onclick="regenerate(${index})">🔄 Refazer</button>` : ''}
+            ${isLongResponse ? `<button class="tool-btn" onclick="continueGenerating()">⏩ Continuar Gerando</button>` : ''}
+          </div>
+        </div>
+      `;
+    }
+    msgList.appendChild(div);
+  }
+
+  function regenerate(aiIndex) {
+    const chat = chats.find(c => c.id === currentChatId);
+    if (!chat) return;
+    const prevUserMsg = chat.messages[aiIndex - 1];
+    if (!prevUserMsg) return;
+    chat.messages = chat.messages.slice(0, aiIndex - 1);
+    loadChat(currentChatId);
+    sendMessage(prevUserMsg.text);
+  }
+
+  function copyText(btn, index) {
+    const chat = chats.find(c => c.id === currentChatId);
+    const txt = (chat && chat.messages[index] && chat.messages[index].text) || btn.closest('.msg-body').querySelector('.msg-content').innerText;
+    navigator.clipboard.writeText(txt);
+    btn.innerText = '✅ Copiado';
+    setTimeout(() => btn.innerText = '📋 Copiar', 2000);
+  }
+
+  function copyCodeBlock(btn) {
+    const code = btn.closest('pre').querySelector('code').innerText;
+    navigator.clipboard.writeText(code);
+    btn.innerText = '✅ Copiado!';
+    setTimeout(() => btn.innerText = '📋 Copiar Código', 2000);
+  }
+
+  function speakText(index, onEndCallback = null) {
+    const chat = chats.find(c => c.id === currentChatId);
+    if (!chat || !chat.messages[index]) return;
+    const cleanRegex = new RegExp('\\x60\\x60\\x60[\\s\\S]*?\\x60\\x60\\x60', 'g');
+    const cleanText = chat.messages[index].text.replace(cleanRegex, ' Projeto gerado no estúdio visual. ').replace(/[#*`>_]/g, '');
+
+    window.speechSynthesis.cancel();
+    const utter = new SpeechSynthesisUtterance(cleanText);
+    utter.lang = 'pt-BR';
+    utter.rate = parseFloat(config.speechRate || '1');
+    if (onEndCallback) {
+      utter.onend = onEndCallback;
+      utter.onerror = onEndCallback;
+    }
+    window.speechSynthesis.speak(utter);
+  }
+
+  function extractVersionsFromText(text, autoOpen = true) {
+    const codeRegex = new RegExp('\\x60\\x60\\x60(\\w*)\\n([\\s\\S]*?)\\x60\\x60\\x60', 'g');
+    let match;
+    let selectedBlock = null;
+
+    while ((match = codeRegex.exec(text)) !== null) {
+      const lang = (match[1] || '').toLowerCase();
+      const code = match[2];
+      if (lang === 'html' || code.includes('<!DOCTYPE') || code.includes('<html') || code.split('\n').length >= 15) {
+        selectedBlock = { lang: lang || 'html', code };
+        const titleMatch = code.match(/<title>(.*?)<\/title>/i);
+        const label = `v${canvasVersions.length + 1}${titleMatch ? ' - ' + titleMatch[1].slice(0, 18) : ''}`;
+        canvasVersions.push({ label, lang: selectedBlock.lang, code });
+      }
+    }
+
+    if (selectedBlock) {
+      updateVersionSelector();
+      lastCanvasLang = selectedBlock.lang;
+      document.getElementById('canvas-code').value = selectedBlock.code;
+      if (autoOpen) {
+        document.getElementById('canvas-panel').classList.add('open');
+        if (selectedBlock.lang === 'html' || selectedBlock.code.includes('<html')) {
+          switchCanvasTab('preview');
+        } else {
+          switchCanvasTab('code');
+        }
+      }
+    }
+  }
+
+  function autoDetectAndOpenCanvas(text) {
+    extractVersionsFromText(text, true);
+  }
+
+  function updateVersionSelector() {
+    const sel = document.getElementById('canvas-version-select');
+    if (canvasVersions.length <= 1) {
+      sel.style.display = 'none';
+      return;
+    }
+    sel.style.display = 'inline-block';
+    sel.innerHTML = canvasVersions.map((v, i) => `<option value="${i}" ${i === canvasVersions.length - 1 ? 'selected' : ''}>${escapeHtml(v.label)}</option>`).join('');
+  }
+
+  function loadCanvasVersion(idx) {
+    const ver = canvasVersions[idx];
+    if (!ver) return;
+    lastCanvasLang = ver.lang;
+    document.getElementById('canvas-code').value = ver.code;
+    switchCanvasTab('preview');
+  }
+
+  function iterateCanvasProject() {
+    const iterInput = document.getElementById('canvas-iterate-input');
+    const request = iterInput.value.trim();
+    const currentCode = document.getElementById('canvas-code').value.trim();
+
+    if (!request) return;
+    if (!currentCode) return alert('Não há nenhum código no Canvas para atualizar.');
+
+    iterInput.value = '';
+    if (!isArchitectMode) toggleArchitectMode();
+
+    const fence = '\x60\x60\x60';
+    const hiddenCtx = `[CÓDIGO ATUAL NO CANVAS PARA MODIFICAÇÃO]\n${fence}html\n${currentCode}\n${fence}\nAplique a alteração solicitada mantendo todas as funcionalidades existentes e entregando o código HTML completo atualizado.`;
+    sendMessage(`Atualizar projeto do Canvas: ${request}`, hiddenCtx);
+  }
+
+  function toggleCanvas() {
+    const panel = document.getElementById('canvas-panel');
+    panel.classList.toggle('open');
+    if (!panel.classList.contains('open')) {
+      panel.classList.remove('fullscreen');
+    }
+  }
+
+  function toggleCanvasFullscreen() {
+    const panel = document.getElementById('canvas-panel');
+    panel.classList.add('open');
+    panel.classList.toggle('fullscreen');
+  }
+
+  function openInCanvas(btn) {
+    const pre = btn.closest('pre');
+    const code = pre.querySelector('code').innerText;
+    const langLabel = pre.querySelector('.code-header span').innerText.toLowerCase();
+    lastCanvasLang = langLabel !== 'código' ? langLabel : 'html';
+    document.getElementById('canvas-code').value = code;
+    document.getElementById('canvas-panel').classList.add('open');
+    switchCanvasTab('code');
+  }
+
+  function switchCanvasTab(tab) {
+    const codeEl = document.getElementById('canvas-code');
+    const stageEl = document.getElementById('preview-stage');
+    const prevEl = document.getElementById('canvas-preview');
+    const vpControls = document.getElementById('viewport-controls');
+
+    document.getElementById('tab-code').classList.toggle('active', tab === 'code');
+    document.getElementById('tab-preview').classList.toggle('active', tab === 'preview');
+
+    if (tab === 'code') {
+      codeEl.style.display = 'block';
+      stageEl.style.display = 'none';
+      vpControls.style.display = 'none';
+    } else {
+      codeEl.style.display = 'none';
+      stageEl.style.display = 'flex';
+      vpControls.style.display = 'flex';
+      prevEl.srcdoc = codeEl.value;
+    }
+  }
+
+  function setViewport(size) {
+    const prevEl = document.getElementById('canvas-preview');
+    prevEl.classList.remove('vp-tablet', 'vp-mobile');
+    document.getElementById('vp-desktop').classList.toggle('active', size === 'desktop');
+    document.getElementById('vp-tablet').classList.toggle('active', size === 'tablet');
+    document.getElementById('vp-mobile').classList.toggle('active', size === 'mobile');
+
+    if (size === 'tablet') prevEl.classList.add('vp-tablet');
+    if (size === 'mobile') prevEl.classList.add('vp-mobile');
+  }
+
+  function debouncedPreviewUpdate() {
+    clearTimeout(previewDebounceTimer);
+    previewDebounceTimer = setTimeout(() => {
+      const stageEl = document.getElementById('preview-stage');
+      if (stageEl.style.display === 'flex') {
+        document.getElementById('canvas-preview').srcdoc = document.getElementById('canvas-code').value;
+      }
+    }, 600);
+  }
+
+  function openPreviewInNewTab() {
+    const content = document.getElementById('canvas-code').value;
+    if (!content.trim()) return alert('O Canvas está vazio.');
+    const blob = new Blob([content], { type: 'text/html;charset=utf-8' });
+    window.open(URL.createObjectURL(blob), '_blank');
+  }
+
+  function downloadCanvasFile() {
+    const content = document.getElementById('canvas-code').value;
+    if (!content.trim()) return alert('O editor Canvas está vazio.');
+
+    const extMap = { html: 'index.html', javascript: 'script.js', js: 'script.js', css: 'style.css', python: 'script.py', py: 'script.py', json: 'dados.json' };
+    const defaultName = extMap[lastCanvasLang] || (content.includes('<html') ? 'index.html' : 'codigo-drax.txt');
+
+    const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = defaultName;
+    a.click();
+  }
+
+  function copyCanvas() {
+    navigator.clipboard.writeText(document.getElementById('canvas-code').value);
+    alert('Código do Canvas copiado!');
+  }
+
+  function scrollToBottom(force = false) {
+    const container = document.getElementById('chat-container');
+    if (force || !userScrolledUp) {
+      container.scrollTop = container.scrollHeight;
+    }
+  }
+
+  function escapeHtml(str) {
+    return String(str).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+  }
+</script>
+</body>
+</html>
+
+
+
